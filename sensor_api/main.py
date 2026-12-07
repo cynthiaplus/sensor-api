@@ -8,14 +8,21 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 app = FastAPI(title="Sensor API")
 
 
 class ReadingIn(BaseModel):
-    sensor_id: str = Field(min_length=1, max_length=20)
-    value: float = Field(ge=-1000, le=1000, allow_inf_nan=False)
+    # Unknown fields are rejected instead of silently dropped.
+    model_config = ConfigDict(extra="forbid")
+
+    # 1-20 characters, not only spaces, and no control characters (newlines etc.).
+    sensor_id: str = Field(
+        min_length=1, max_length=20, pattern=r"^[^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f][^\x00-\x1f\x7f]*$"
+    )
+    # strict: a JSON number only, so "21.5" (string) and true (bool) return 422.
+    value: float = Field(ge=-1000, le=1000, allow_inf_nan=False, strict=True)
     unit: Literal["C", "%", "V"]
 
 
