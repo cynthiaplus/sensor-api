@@ -6,7 +6,7 @@ from collections import deque
 from itertools import islice
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,14 +57,16 @@ def create_reading(body: ReadingIn) -> Reading:
 
 
 @app.get("/readings", response_model=list[Reading])
-def list_readings(sensor_id: str | None = None) -> list[Reading]:
+def list_readings(
+    sensor_id: str | None = Query(default=None, min_length=1, max_length=20),
+) -> list[Reading]:
     if sensor_id is None:
         return list(readings)
     return [r for r in readings if r.sensor_id == sensor_id]
 
 
 @app.get("/stats/{sensor_id}")
-def stats(sensor_id: str) -> dict:
+def stats(sensor_id: str = Path(min_length=1, max_length=20)) -> dict:
     values = [r.value for r in readings if r.sensor_id == sensor_id]
     if not values:
         raise HTTPException(status_code=404, detail="Unknown sensor")
@@ -83,13 +85,13 @@ def e(x: object) -> str:
 
 
 @app.get("/", response_class=HTMLResponse)
-def dashboard() -> str:
+def dashboard() -> HTMLResponse:
     rows = "\n".join(
         f"<tr><td>{e(r.id)}</td><td>{e(r.sensor_id)}</td>"
         f"<td>{e(r.value)}</td><td>{e(r.unit)}</td></tr>"
         for r in islice(reversed(readings), 10)
     )
-    return f"""<!DOCTYPE html>
+    page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -111,3 +113,14 @@ def dashboard() -> str:
 </table>
 </body>
 </html>"""
+    return HTMLResponse(page, headers=DASHBOARD_HEADERS)
+
+
+# Defence in depth on top of escaping: no scripts at all may run on the
+# dashboard, the browser must not guess content types, and the page can't
+# be framed by other sites.
+DASHBOARD_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}

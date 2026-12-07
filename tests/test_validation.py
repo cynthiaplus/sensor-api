@@ -44,3 +44,17 @@ def test_invalid_input_returns_422(body):
 )
 def test_boundary_input_is_accepted(body):
     assert post_json(body).status_code == 201
+
+
+def test_query_and_path_sensor_id_length_limited():
+    assert client.get("/readings", params={"sensor_id": "x" * 21}).status_code == 422
+    assert client.get("/stats/" + "x" * 21).status_code == 422
+
+
+def test_dashboard_sends_security_headers():
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "script-src" not in r.headers["content-security-policy"]
+    assert "default-src 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["content-type"].startswith("text/html")
