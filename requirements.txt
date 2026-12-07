@@ -1,4 +1,6 @@
-fastapi
-uvicorn
-httpx
-pytest
+# Tested with Python 3.14. Needs Python 3.10+ and Pydantic v2.
+fastapi==0.165.2
+pydantic==2.14.4
+uvicorn==0.56.0
+httpx==0.29.0
+pytest==9.2.0
